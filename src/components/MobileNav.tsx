@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { Home, Library, Upload, BookOpen, History, Menu, X } from 'lucide-react';
+import { Home, Library, Upload, BookOpen, History, Menu, X, CheckCircle } from 'lucide-react';
 
 export default function MobileNav() {
   const [isOpen, setIsOpen] = useState(false);
@@ -12,6 +12,7 @@ export default function MobileNav() {
   const navItems = [
     { to: '/', label: 'Início', icon: Home, end: true },
     { to: '/library', label: 'Biblioteca', icon: Library },
+    { to: '/read-books', label: 'Lidos', icon: CheckCircle },
     { to: '/import', label: 'Adicionar', icon: Upload },
     { to: '/history', label: 'Histórico', icon: History },
   ];

@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from 'react-router-dom';
-import { Home, Library, Upload, BookOpen, History } from 'lucide-react';
+import { Home, Library, Upload, BookOpen, History, CheckCircle } from 'lucide-react';
 
 export default function Sidebar() {
   const location = useLocation();
@@ -47,6 +47,20 @@ export default function Sidebar() {
         >
           <Library className="w-4 h-4" />
           Minha biblioteca
+        </NavLink>
+
+        <NavLink
+          to="/read-books"
+          className={({ isActive }) =>
+            `flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 ${
+              isActive
+                ? 'bg-limiar-accent/10 text-limiar-accent border-l-2 border-limiar-accent'
+                : 'text-limiar-text-muted hover:text-limiar-text hover:bg-limiar-surface-hover'
+            }`
+          }
+        >
+          <CheckCircle className="w-4 h-4" />
+          Lidos
         </NavLink>
 
         <NavLink

@@ -6,7 +6,7 @@ import { parseEpub } from '../epub/parser';
 import BookCover from '../components/BookCover';
 import {
   ArrowLeft, BookOpen, Play, RotateCcw, Check, Clock,
-  ChevronRight, Trash2, AlertTriangle, RefreshCw
+  ChevronRight, Trash2, AlertTriangle, RefreshCw, CheckCircle
 } from 'lucide-react';
 
 export default function BookDetail() {
@@ -261,9 +261,17 @@ export default function BookDetail() {
         </div>
 
         <div className="flex-1 text-center sm:text-left">
-          <h1 className="text-2xl md:text-3xl font-display font-bold text-limiar-text leading-tight">
-            {book.title}
-          </h1>
+          <div className="flex items-center gap-2 justify-center sm:justify-start">
+            <h1 className="text-2xl md:text-3xl font-display font-bold text-limiar-text leading-tight">
+              {book.title}
+            </h1>
+            {isComplete && (
+              <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-limiar-success/10 text-limiar-success text-xs font-medium">
+                <CheckCircle className="w-3 h-3" />
+                Finalizado
+              </span>
+            )}
+          </div>
           <p className="text-limiar-text-muted mt-1">{book.author}</p>
 
           <div className="mt-4 max-w-sm mx-auto sm:mx-0">

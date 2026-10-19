@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Book, BookProgress } from '../types';
 import { getAllBooks, getAllProgress } from '../db/database';
 import BookCard from '../components/BookCard';
-import { BookOpen, Clock, TrendingUp, Plus, Library } from 'lucide-react';
+import { BookOpen, Clock, TrendingUp, Plus, Library, CheckCircle } from 'lucide-react';
 
 export default function Home() {
   const navigate = useNavigate();
@@ -41,18 +41,34 @@ export default function Home() {
       return pb.localeCompare(pa);
     });
 
+  const completedBooks = books
+    .filter(b => {
+      const p = progressMap.get(b.id);
+      return p && p.completedChapters.length >= b.totalChapters;
+    })
+    .sort((a, b) => {
+      const pa = progressMap.get(a.id)?.lastReadAt || '';
+      const pb = progressMap.get(b.id)?.lastReadAt || '';
+      return pb.localeCompare(pa);
+    });
+
+  const inProgressBooks = books
+    .filter(b => {
+      const p = progressMap.get(b.id);
+      return p && p.completedChapters.length > 0 && p.completedChapters.length < b.totalChapters;
+    })
+    .sort((a, b) => {
+      const pa = progressMap.get(a.id)?.lastReadAt || '';
+      const pb = progressMap.get(b.id)?.lastReadAt || '';
+      return pb.localeCompare(pa);
+    });
+
   const totalChaptersRead = Array.from(progressMap.values())
     .reduce((sum, p) => sum + p.completedChapters.length, 0);
 
-  const booksInProgress = books.filter(b => {
-    const p = progressMap.get(b.id);
-    return p && p.completedChapters.length > 0;
-  }).length;
+  const booksInProgress = inProgressBooks.length;
 
-  const booksCompleted = books.filter(b => {
-    const p = progressMap.get(b.id);
-    return p && p.completedChapters.length >= b.totalChapters;
-  }).length;
+  const booksCompleted = completedBooks.length;
 
   const getMotivationalMessage = () => {
     if (books.length === 0) return 'Sua biblioteca está vazia. Importe seu primeiro livro para começar.';
@@ -135,11 +151,40 @@ export default function Home() {
         </section>
       )}
 
+      {completedBooks.length > 0 && (
+        <section>
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <CheckCircle className="w-4 h-4 text-limiar-success" />
+              <h2 className="text-lg font-display font-semibold text-limiar-text">Finalizados recentemente</h2>
+            </div>
+            {completedBooks.length > 4 && (
+              <button
+                onClick={() => navigate('/read-books')}
+                className="text-sm text-limiar-accent hover:text-limiar-accent-hover transition-colors"
+              >
+                Ver todos →
+              </button>
+            )}
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+            {completedBooks.slice(0, 5).map(book => (
+              <BookCard
+                key={book.id}
+                book={book}
+                progress={progressMap.get(book.id)}
+                variant="grid"
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
       {books.length > 0 ? (
         <section>
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-display font-semibold text-limiar-text">
-              {continueReading.length > 0 ? 'Sua biblioteca' : 'Nenhum livro em leitura'}
+              {inProgressBooks.length > 0 ? 'Em andamento' : 'Sua biblioteca'}
             </h2>
             {books.length > 4 && (
               <button
@@ -151,7 +196,7 @@ export default function Home() {
             )}
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-            {books.slice(0, 10).map(book => (
+            {inProgressBooks.slice(0, 10).map(book => (
               <BookCard
                 key={book.id}
                 book={book}
