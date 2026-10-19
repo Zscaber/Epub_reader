@@ -40,7 +40,7 @@ export async function parseEpub(file: File): Promise<ParsedEpub> {
   }
 
   const { metadata, manifest, spine, tocId } = parseOpf(opfContent);
-  const coverDataUrl = await extractCover(zip, manifest, opfContent, opfDir);
+  const coverDataUrl = await extractCover(zip, manifest, opfContent, opfDir, spine);
 
   let chapters = await extractChaptersWithFallbacks(zip, manifest, spine, tocId, opfDir);
 
@@ -613,11 +613,13 @@ async function extractCover(
   zip: JSZip,
   manifest: ManifestItem[],
   opfContent: string,
-  opfDir: string
+  opfDir: string,
+  spine?: string[]
 ): Promise<string | null> {
   const parser = new DOMParser();
   const doc = parser.parseFromString(opfContent, 'application/xml');
 
+  // Método 1: Meta tag cover (EPUB 2)
   const metaCover = doc.querySelector('meta[name="cover"]');
   if (metaCover) {
     const coverId = metaCover.getAttribute('content');
@@ -627,9 +629,84 @@ async function extractCover(
     }
   }
 
+  // Método 2: Propriedade cover-image (EPUB 3)
   const coverItem = manifest.find(m => m.properties?.includes('cover-image'));
   if (coverItem) {
     return await getImageDataUrl(zip, opfDir, coverItem.href);
+  }
+
+  // Método 3: Fallback - procurar primeira imagem nos documentos XHTML
+  if (spine && spine.length > 0) {
+    const coverFromContent = await extractCoverFromContent(zip, manifest, spine, opfDir);
+    if (coverFromContent) {
+      return coverFromContent;
+    }
+  }
+
+  return null;
+}
+
+async function extractCoverFromContent(
+  zip: JSZip,
+  manifest: ManifestItem[],
+  spine: string[],
+  opfDir: string
+): Promise<string | null> {
+  const parser = new DOMParser();
+
+  // Percorrer os primeiros documentos do spine (geralmente a capa está no início)
+  for (let i = 0; i < Math.min(spine.length, 3); i++) {
+    const spineItem = spine[i];
+    const manifestItem = manifest.find(m => m.id === spineItem);
+    
+    if (!manifestItem || manifestItem.mediaType !== 'application/xhtml+xml') {
+      continue;
+    }
+
+    const chapterPath = resolvePath(opfDir, manifestItem.href);
+    const chapterContent = await zip.file(chapterPath)?.async('text');
+    
+    if (!chapterContent) {
+      continue;
+    }
+
+    try {
+      const doc = parser.parseFromString(chapterContent, 'application/xhtml+xml');
+      const body = doc.querySelector('body');
+      
+      if (!body) {
+        continue;
+      }
+
+      // Procurar a primeira imagem no documento
+      const firstImage = body.querySelector('img');
+      
+      if (firstImage) {
+        const imgSrc = firstImage.getAttribute('src');
+        
+        if (imgSrc) {
+          // Resolver o caminho relativo da imagem
+          const imageDir = getDir(chapterPath);
+          const imagePath = resolvePath(imageDir, imgSrc);
+          
+          // Tentar carregar a imagem
+          const imageFile = zip.file(imagePath);
+          
+          if (imageFile) {
+            const blob = await imageFile.async('blob');
+            
+            // Validar se é uma imagem válida
+            if (blob.type.startsWith('image/')) {
+              const dataUrl = await blobToDataUrl(blob);
+              return dataUrl;
+            }
+          }
+        }
+      }
+    } catch (error) {
+      // Continuar para o próximo documento se houver erro
+      continue;
+    }
   }
 
   return null;
