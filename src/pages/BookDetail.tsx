@@ -19,9 +19,13 @@ export default function BookDetail() {
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showReprocessModal, setShowReprocessModal] = useState(false);
+  const [showRestoreCoverModal, setShowRestoreCoverModal] = useState(false);
   const [reprocessing, setReprocessing] = useState(false);
+  const [restoringCover, setRestoringCover] = useState(false);
   const [reprocessMessage, setReprocessMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [coverMessage, setCoverMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const reprocessInputRef = useRef<HTMLInputElement>(null);
+  const restoreCoverInputRef = useRef<HTMLInputElement>(null);
   const chapterListRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -169,6 +173,64 @@ export default function BookDetail() {
     }
   };
 
+  const handleRestoreCover = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!id || !e.target.files || e.target.files.length === 0) return;
+    
+    const file = e.target.files[0];
+    if (!file.name.toLowerCase().endsWith('.epub')) {
+      setCoverMessage({ type: 'error', text: 'Apenas arquivos .epub são suportados.' });
+      return;
+    }
+
+    setRestoringCover(true);
+    setCoverMessage(null);
+
+    try {
+      const result = await parseEpub(file);
+      
+      if (!result.book.coverDataUrl) {
+        setCoverMessage({ 
+          type: 'error', 
+          text: 'Nenhuma capa encontrada neste arquivo EPUB.' 
+        });
+        return;
+      }
+
+      // Atualizar apenas o campo coverDataUrl
+      const updatedBook = {
+        ...book,
+        coverDataUrl: result.book.coverDataUrl,
+      };
+
+      await saveBook(updatedBook);
+      
+      // Atualizar o estado local
+      setBook(updatedBook);
+      
+      setCoverMessage({ 
+        type: 'success', 
+        text: 'Capa restaurada com sucesso!' 
+      });
+      
+      // Fechar o modal após 2 segundos
+      setTimeout(() => {
+        setShowRestoreCoverModal(false);
+        setCoverMessage(null);
+      }, 2000);
+    } catch (err) {
+      console.error('Restore cover error:', err);
+      setCoverMessage({ 
+        type: 'error', 
+        text: err instanceof Error ? err.message : 'Erro ao restaurar a capa.' 
+      });
+    } finally {
+      setRestoringCover(false);
+      if (restoreCoverInputRef.current) {
+        restoreCoverInputRef.current.value = '';
+      }
+    }
+  };
+
   const formatDate = (dateStr: string | null) => {
     if (!dateStr) return 'Nunca';
     const date = new Date(dateStr);
@@ -270,6 +332,17 @@ export default function BookDetail() {
             >
               <RefreshCw className="w-3.5 h-3.5" />
               Reprocessar
+            </button>
+
+            <button
+              onClick={() => setShowRestoreCoverModal(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2.5 border border-limiar-border text-limiar-text-muted hover:text-limiar-text hover:bg-limiar-surface-hover rounded-lg text-sm transition-all"
+              title="Restaurar capa do EPUB"
+            >
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+              Restaurar capa
             </button>
 
             <button
@@ -460,6 +533,70 @@ export default function BookDetail() {
               <button
                 onClick={() => setShowReprocessModal(false)}
                 disabled={reprocessing}
+                className="flex-1 py-2 border border-limiar-border text-limiar-text-muted hover:text-limiar-text rounded-lg text-sm transition-all disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showRestoreCoverModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => !restoringCover && setShowRestoreCoverModal(false)} />
+          <div className="relative bg-limiar-surface border border-limiar-border rounded-xl p-6 max-w-md w-full animate-slide-up">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 rounded-full bg-limiar-accent/10 flex items-center justify-center">
+                <svg className={`w-5 h-5 text-limiar-accent ${restoringCover ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+              </div>
+              <h3 className="font-display text-lg font-semibold text-limiar-text">Restaurar capa</h3>
+            </div>
+            <p className="text-sm text-limiar-text-muted mb-4">
+              Selecione o arquivo EPUB original para restaurar a capa do livro. 
+              Apenas a imagem da capa será atualizada, sem alterar o progresso ou os capítulos.
+            </p>
+            
+            <div className="mb-4">
+              <label className="block text-xs text-limiar-text-dim mb-2 uppercase tracking-wider">
+                Arquivo EPUB
+              </label>
+              <input
+                ref={restoreCoverInputRef}
+                type="file"
+                accept=".epub"
+                onChange={handleRestoreCover}
+                disabled={restoringCover}
+                className="w-full text-sm text-limiar-text-muted file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-limiar-accent/10 file:text-limiar-accent hover:file:bg-limiar-accent/20 file:cursor-pointer cursor-pointer disabled:opacity-50"
+              />
+            </div>
+
+            {restoringCover && (
+              <div className="flex items-center gap-2 text-sm text-limiar-text-muted mb-4">
+                <div className="w-4 h-4 border-2 border-limiar-accent/30 border-t-limiar-accent rounded-full animate-spin" />
+                Extraindo capa...
+              </div>
+            )}
+
+            {coverMessage && (
+              <div className={`mb-4 p-3 rounded-lg text-sm ${
+                coverMessage.type === 'success'
+                  ? 'bg-limiar-success/10 text-limiar-success border border-limiar-success/20'
+                  : 'bg-limiar-error/10 text-limiar-error border border-limiar-error/20'
+              }`}>
+                {coverMessage.text}
+              </div>
+            )}
+
+            <div className="flex gap-3">
+              <button
+                onClick={() => {
+                  setShowRestoreCoverModal(false);
+                  setCoverMessage(null);
+                }}
+                disabled={restoringCover}
                 className="flex-1 py-2 border border-limiar-border text-limiar-text-muted hover:text-limiar-text rounded-lg text-sm transition-all disabled:opacity-50"
               >
                 Cancelar
