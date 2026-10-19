@@ -1,1 +1,93 @@
 @import "tailwindcss";
+
+@theme {
+  --color-limiar-bg: #0f0d0b;
+  --color-limiar-surface: #1a1714;
+  --color-limiar-surface-hover: #231f1a;
+  --color-limiar-border: #2d2822;
+  --color-limiar-accent: #c9a961;
+  --color-limiar-accent-hover: #d4b872;
+  --color-limiar-text: #ebe3d5;
+  --color-limiar-text-muted: #9a9184;
+  --color-limiar-text-dim: #6b6358;
+  --color-limiar-success: #7a9e7e;
+  --color-limiar-error: #c97a6a;
+  --font-serif: 'Georgia', serif;
+  --font-display: 'Georgia', serif;
+  --font-sans: 'Inter', system-ui, sans-serif;
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.reader-content {
+  font-family: var(--font-serif);
+  color: var(--color-limiar-text);
+}
+
+.reader-content p {
+  margin-bottom: 1em;
+  text-indent: 0;
+}
+
+.reader-content p + p {
+  text-indent: 1.5em;
+}
+
+.reader-content h1, .reader-content h2, .reader-content h3 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  margin-top: 1.5em;
+  margin-bottom: 0.75em;
+}
+
+.reader-content img {
+  max-width: 100%;
+  height: auto;
+  margin: 1em auto;
+  display: block;
+}
+
+.reader-theme-light {
+  background-color: #f5f0e8;
+  color: #2a2520;
+}
+
+.reader-theme-sepia {
+  background-color: #f4ecd8;
+  color: #433422;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #2d2822;
+  border-radius: 3px;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.3s ease-out;
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-slide-up {
+  animation: slideUp 0.4s ease-out;
+}
