@@ -8,6 +8,58 @@ import {
   X, Home, Type, Minus, Plus, AlignJustify
 } from 'lucide-react';
 
+// Função para processar HTML do capítulo e remover estilos de cor conflitantes
+function processChapterHtml(html: string, theme: 'dark' | 'light' | 'sepia'): string {
+  if (theme === 'dark') {
+    // No modo escuro, remover estilos de cor escura que ficariam invisíveis
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(`<div>${html}</div>`, 'text/html');
+    
+    // Remover atributos style com cores escuras
+    const allElements = doc.querySelectorAll('*');
+    allElements.forEach(el => {
+      const style = el.getAttribute('style');
+      if (style) {
+        // Remover color: preto, marrom escuro, etc.
+        const cleanedStyle = style
+          .replace(/color:\s*(black|#000|#000000|#1a1a1a|#2a2520|#333|rgb\(0,\s*0,\s*0\))/gi, '')
+          .replace(/background-color:\s*(white|#fff|#ffffff|rgb\(255,\s*255,\s*255\))/gi, '');
+        
+        if (cleanedStyle.trim()) {
+          el.setAttribute('style', cleanedStyle);
+        } else {
+          el.removeAttribute('style');
+        }
+      }
+    });
+    
+    return doc.querySelector('div')?.innerHTML || html;
+  }
+  
+  // Nos modos claro e sépia, remover estilos de cor clara que ficariam invisíveis
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(`<div>${html}</div>`, 'text/html');
+  
+  const allElements = doc.querySelectorAll('*');
+  allElements.forEach(el => {
+    const style = el.getAttribute('style');
+    if (style) {
+      // Remover color: branco, cinza claro, etc.
+      const cleanedStyle = style
+        .replace(/color:\s*(white|#fff|#ffffff|#ebe3d5|rgb\(255,\s*255,\s*255\))/gi, '')
+        .replace(/background-color:\s*(black|#000|#000000|#0f0d0b|rgb\(0,\s*0,\s*0\))/gi, '');
+      
+      if (cleanedStyle.trim()) {
+        el.setAttribute('style', cleanedStyle);
+      } else {
+        el.removeAttribute('style');
+      }
+    }
+  });
+  
+  return doc.querySelector('div')?.innerHTML || html;
+}
+
 export default function Reader() {
   const { bookId, chapterIndex } = useParams<{ bookId: string; chapterIndex: string }>();
   const navigate = useNavigate();
@@ -270,12 +322,12 @@ export default function Reader() {
           </h1>
 
           <div
-            className={`reader-content ${fontFamilyClass}`}
+            className={`reader-content ${themeClass} ${fontFamilyClass}`}
             style={{
               fontSize: `${settings.fontSize}px`,
               lineHeight: settings.lineHeight,
             }}
-            dangerouslySetInnerHTML={{ __html: chapter.htmlContent }}
+            dangerouslySetInnerHTML={{ __html: processChapterHtml(chapter.htmlContent, settings.theme) }}
           />
 
           <div className="mt-16 pt-8 border-t border-current/10">
