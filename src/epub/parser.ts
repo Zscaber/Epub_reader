@@ -654,61 +654,108 @@ async function extractCoverFromContent(
 ): Promise<string | null> {
   const parser = new DOMParser();
 
+  console.log('[extractCoverFromContent] Iniciando fallback de extração de capa');
+  console.log('[extractCoverFromContent] Spine tem', spine.length, 'itens');
+
   // Percorrer os primeiros documentos do spine (geralmente a capa está no início)
   for (let i = 0; i < Math.min(spine.length, 3); i++) {
     const spineItem = spine[i];
+    console.log(`[extractCoverFromContent] Processando spine item ${i}: ${spineItem}`);
+    
     const manifestItem = manifest.find(m => m.id === spineItem);
     
-    if (!manifestItem || manifestItem.mediaType !== 'application/xhtml+xml') {
+    if (!manifestItem) {
+      console.log(`[extractCoverFromContent] Item não encontrado no manifesto`);
+      continue;
+    }
+    
+    if (manifestItem.mediaType !== 'application/xhtml+xml') {
+      console.log(`[extractCoverFromContent] Item não é XHTML: ${manifestItem.mediaType}`);
       continue;
     }
 
     const chapterPath = resolvePath(opfDir, manifestItem.href);
+    console.log(`[extractCoverFromContent] Caminho do documento: ${chapterPath}`);
+    
     const chapterContent = await zip.file(chapterPath)?.async('text');
     
     if (!chapterContent) {
+      console.log(`[extractCoverFromContent] Documento não encontrado no ZIP`);
       continue;
     }
+
+    console.log(`[extractCoverFromContent] Documento carregado, tamanho: ${chapterContent.length} bytes`);
 
     try {
       const doc = parser.parseFromString(chapterContent, 'application/xhtml+xml');
       const body = doc.querySelector('body');
       
       if (!body) {
+        console.log(`[extractCoverFromContent] Body não encontrado no documento`);
         continue;
       }
+
+      console.log(`[extractCoverFromContent] Body encontrado, procurando primeira imagem...`);
 
       // Procurar a primeira imagem no documento
       const firstImage = body.querySelector('img');
       
-      if (firstImage) {
-        const imgSrc = firstImage.getAttribute('src');
-        
-        if (imgSrc) {
-          // Resolver o caminho relativo da imagem
-          const imageDir = getDir(chapterPath);
-          const imagePath = resolvePath(imageDir, imgSrc);
-          
-          // Tentar carregar a imagem
-          const imageFile = zip.file(imagePath);
-          
-          if (imageFile) {
-            const blob = await imageFile.async('blob');
-            
-            // Validar se é uma imagem válida
-            if (blob.type.startsWith('image/')) {
-              const dataUrl = await blobToDataUrl(blob);
-              return dataUrl;
-            }
-          }
-        }
+      if (!firstImage) {
+        console.log(`[extractCoverFromContent] Nenhuma imagem encontrada no documento`);
+        continue;
+      }
+
+      const imgSrc = firstImage.getAttribute('src');
+      console.log(`[extractCoverFromContent] Imagem encontrada com src: ${imgSrc}`);
+      
+      if (!imgSrc) {
+        console.log(`[extractCoverFromContent] Imagem não tem atributo src`);
+        continue;
+      }
+
+      // Resolver o caminho relativo da imagem
+      const imageDir = getDir(chapterPath);
+      console.log(`[extractCoverFromContent] Diretório do documento: "${imageDir}"`);
+      
+      const imagePath = resolvePath(imageDir, imgSrc);
+      console.log(`[extractCoverFromContent] Caminho da imagem resolvido: ${imagePath}`);
+      
+      // Tentar carregar a imagem
+      const imageFile = zip.file(imagePath);
+      
+      if (!imageFile) {
+        console.log(`[extractCoverFromContent] Arquivo da imagem não encontrado no ZIP`);
+        continue;
+      }
+
+      console.log(`[extractCoverFromContent] Arquivo da imagem encontrado, convertendo para blob...`);
+      const blob = await imageFile.async('blob');
+      
+      console.log(`[extractCoverFromContent] Blob criado, tipo: "${blob.type}", tamanho: ${blob.size} bytes`);
+      
+      // Validar se é uma imagem válida (verificar tipo ou extensão)
+      const isImage = blob.type.startsWith('image/') || 
+                      imagePath.toLowerCase().endsWith('.jpg') ||
+                      imagePath.toLowerCase().endsWith('.jpeg') ||
+                      imagePath.toLowerCase().endsWith('.png') ||
+                      imagePath.toLowerCase().endsWith('.gif');
+      
+      if (isImage) {
+        console.log(`[extractCoverFromContent] Imagem válida, convertendo para data URL...`);
+        const dataUrl = await blobToDataUrl(blob);
+        console.log(`[extractCoverFromContent] Data URL criado, tamanho: ${dataUrl.length} caracteres`);
+        return dataUrl;
+      } else {
+        console.log(`[extractCoverFromContent] Arquivo não é uma imagem válida`);
       }
     } catch (error) {
+      console.error(`[extractCoverFromContent] Erro ao processar documento:`, error);
       // Continuar para o próximo documento se houver erro
       continue;
     }
   }
 
+  console.log(`[extractCoverFromContent] Fallback falhou, nenhuma capa encontrada`);
   return null;
 }
 
