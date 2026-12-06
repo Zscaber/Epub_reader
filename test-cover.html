@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Teste de Extração de Capa - Limiar</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      max-width: 900px;
+      margin: 40px auto;
+      padding: 20px;
+      background: #1a1a1a;
+      color: #e0e0e0;
+    }
+    h1 {
+      color: #c9a961;
+      border-bottom: 2px solid #c9a961;
+      padding-bottom: 10px;
+    }
+    .test-section {
+      background: #2a2a2a;
+      border-radius: 8px;
+      padding: 20px;
+      margin: 20px 0;
+    }
+    .test-section h2 {
+      color: #c9a961;
+      margin-top: 0;
+    }
+    button {
+      background: #c9a961;
+      color: #1a1a1a;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 16px;
+      font-weight: bold;
+      margin: 10px 5px;
+    }
+    button:hover {
+      background: #d4b872;
+    }
+    button:disabled {
+      background: #666;
+      cursor: not-allowed;
+    }
+    #output {
+      background: #0a0a0a;
+      border: 1px solid #444;
+      border-radius: 6px;
+      padding: 15px;
+      margin-top: 20px;
+      font-family: 'Courier New', monospace;
+      font-size: 13px;
+      white-space: pre-wrap;
+      max-height: 500px;
+      overflow-y: auto;
+    }
+    .success {
+      color: #4caf50;
+      font-weight: bold;
+    }
+    .error {
+      color: #f44336;
+      font-weight: bold;
+    }
+    .info {
+      color: #2196f3;
+    }
+    #coverPreview {
+      margin-top: 20px;
+      text-align: center;
+    }
+    #coverPreview img {
+      max-width: 300px;
+      max-height: 450px;
+      border: 2px solid #c9a961;
+      border-radius: 4px;
+    }
+    .status {
+      padding: 15px;
+      border-radius: 6px;
+      margin: 20px 0;
+      font-weight: bold;
+    }
+    .status.success {
+      background: rgba(76, 175, 80, 0.2);
+      border: 2px solid #4caf50;
+      color: #4caf50;
+    }
+    .status.error {
+      background: rgba(244, 67, 54, 0.2);
+      border: 2px solid #f44336;
+      color: #f44336;
+    }
+  </style>
+</head>
+<body>
+  <h1>🔍 Teste de Extração de Capa - Limiar</h1>
+  
+  <div class="test-section">
+    <h2>📋 Instruções</h2>
+    <p>Este teste valida a correção da extração de capa para EPUBs 2.0 sem metadados explícitos.</p>
+    <p><strong>Estrutura do EPUB de teste:</strong></p>
+    <ul>
+      <li>content.opf na raiz (EPUB 2.0, sem meta name="cover")</li>
+      <li>index_split_000.html com imagem no início</li>
+      <li>index-1_1.jpg como capa (JPEG)</li>
+    </ul>
+    <p>Clique em "Executar Teste" para validar a extração de capa.</p>
+  </div>
+
+  <div class="test-section">
+    <h2>🧪 Executar Teste</h2>
+    <button id="runTestBtn" onclick="runTest()">Executar Teste</button>
+    <button id="clearBtn" onclick="clearOutput()">Limpar Console</button>
+    
+    <div id="status"></div>
+    
+    <h3>📊 Log de Execução:</h3>
+    <div id="output"></div>
+    
+    <div id="coverPreview"></div>
+  </div>
+
+  <script type="module">
+    // Importar o parser EPUB
+    import { parseEpub } from './parser.js';
+    
+    // Estrutura do EPUB de teste
+    const epubStructure = {
+      'mimetype': 'application/epub+zip',
+      'META-INF/container.xml': `<?xml version="1.0"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles>
+    <rootfile full-path="content.opf" media-type="application/oebps-package+xml"/>
+  </rootfiles>
+</container>`,
+      'content.opf': `<?xml version="1.0" encoding="UTF-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="BookId">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:opf="http://www.idpf.org/2007/opf">
+    <dc:title>O Assassinato de Roger Ackroyd</dc:title>
+    <dc:creator>Agatha Christie</dc:creator>
+    <dc:identifier id="BookId">urn:uuid:12345</dc:identifier>
+    <dc:language>pt-BR</dc:language>
+  </metadata>
+  <manifest>
+    <item href="index_split_000.html" id="id14" media-type="application/xhtml+xml"/>
+    <item href="index-1_1.jpg" id="id7" media-type="image/jpeg"/>
+  </manifest>
+  <spine>
+    <itemref idref="id14"/>
+  </spine>
+</package>`,
+      'index_split_000.html': `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN" "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <title>Capa</title>
+</head>
+<body>
+  <p class="calibre1"><a id="p1"></a><img src="index-1_1.jpg" class="calibre2"/></p>
+</body>
+</html>`
+    };
+
+    // Imagem JPEG mínima válida (1x1 pixel)
+    const minimalJpeg = new Uint8Array([
+      0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01,
+      0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0xFF, 0xDB, 0x00, 0x43,
+      0x00, 0x08, 0x06, 0x06, 0x07, 0x06, 0x05, 0x08, 0x07, 0x07, 0x07, 0x09,
+      0x09, 0x08, 0x0A, 0x0C, 0x14, 0x0D, 0x0C, 0x0B, 0x0B, 0x0C, 0x19, 0x12,
+      0x13, 0x0F, 0x14, 0x1D, 0x1A, 0x1F, 0x1E, 0x1D, 0x1A, 0x1C, 0x1C, 0x20,
+      0x24, 0x2E, 0x27, 0x20, 0x22, 0x2C, 0x23, 0x1C, 0x1C, 0x28, 0x37, 0x29,
+      0x2C, 0x30, 0x31, 0x34, 0x34, 0x34, 0x1F, 0x27, 0x39, 0x3D, 0x38, 0x32,
+      0x3C, 0x2E, 0x33, 0x34, 0x32, 0xFF, 0xC0, 0x00, 0x0B, 0x08, 0x00, 0x01,
+      0x00, 0x01, 0x01, 0x01, 0x11, 0x00, 0xFF, 0xC4, 0x00, 0x1F, 0x00, 0x00,
+      0x01, 0x05, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00,
+      0x00, 0x00, 0x00, 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08,
+      0x09, 0x0A, 0x0B, 0xFF, 0xC4, 0x00, 0xB5, 0x10, 0x00, 0x02, 0x01, 0x03,
+      0x03, 0x02, 0x04, 0x03, 0x05, 0x05, 0x04, 0x04, 0x00, 0x00, 0x01, 0x7D,
+      0x01, 0x02, 0x03, 0x00, 0x04, 0x11, 0x05, 0x12, 0x21, 0x31, 0x41, 0x06,
+      0x13, 0x51, 0x61, 0x07, 0x22, 0x71, 0x14, 0x32, 0x81, 0x91, 0xA1, 0x08,
+      0x23, 0x42, 0xB1, 0xC1, 0x15, 0x52, 0xD1, 0xF0, 0x24, 0x33, 0x62, 0x72,
+      0x82, 0x09, 0x0A, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x25, 0x26, 0x27, 0x28,
+      0x29, 0x2A, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x3A, 0x43, 0x44, 0x45,
+      0x46, 0x47, 0x48, 0x49, 0x4A, 0x53, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59,
+      0x5A, 0x63, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6A, 0x73, 0x74, 0x75,
+      0x76, 0x77, 0x78, 0x79, 0x7A, 0x83, 0x84, 0x85, 0x86, 0x87, 0x88, 0x89,
+      0x8A, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98, 0x99, 0x9A, 0xA2, 0xA3,
+      0xA4, 0xA5, 0xA6, 0xA7, 0xA8, 0xA9, 0xAA, 0xB2, 0xB3, 0xB4, 0xB5, 0xB6,
+      0xB7, 0xB8, 0xB9, 0xBA, 0xC2, 0xC3, 0xC4, 0xC5, 0xC6, 0xC7, 0xC8, 0xC9,
+      0xCA, 0xD2, 0xD3, 0xD4, 0xD5, 0xD6, 0xD7, 0xD8, 0xD9, 0xDA, 0xE1, 0xE2,
+      0xE3, 0xE4, 0xE5, 0xE6, 0xE7, 0xE8, 0xE9, 0xEA, 0xF1, 0xF2, 0xF3, 0xF4,
+      0xF5, 0xF6, 0xF7, 0xF8, 0xF9, 0xFA, 0xFF, 0xDA, 0x00, 0x08, 0x01, 0x01,
+      0x00, 0x00, 0x3F, 0x00, 0xFB, 0xD5, 0xDB, 0x20, 0xB8, 0xE3, 0x9E, 0x76,
+      0xEB, 0x1D, 0xFF, 0xD9
+    ]);
+
+    function log(message, type = 'info') {
+      const output = document.getElementById('output');
+      const timestamp = new Date().toLocaleTimeString();
+      const className = type === 'success' ? 'success' : type === 'error' ? 'error' : 'info';
+      output.innerHTML += `<span class="${className}">[${timestamp}] ${message}</span>\n`;
+      output.scrollTop = output.scrollHeight;
+    }
+
+    function setStatus(message, type) {
+      const status = document.getElementById('status');
+      status.className = `status ${type}`;
+      status.textContent = message;
+    }
+
+    async function createTestEpub() {
+      // Importar JSZip dinamicamente
+      const JSZip = (await import('https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm')).default;
+      
+      const zip = new JSZip();
+      
+      zip.file('mimetype', epubStructure['mimetype']);
+      zip.file('META-INF/container.xml', epubStructure['META-INF/container.xml']);
+      zip.file('content.opf', epubStructure['content.opf']);
+      zip.file('index_split_000.html', epubStructure['index_split_000.html']);
+      zip.file('index-1_1.jpg', minimalJpeg);
+      
+      const blob = await zip.generateAsync({ type: 'blob' });
+      return new File([blob], 'test.epub', { type: 'application/epub+zip' });
+    }
+
+    window.runTest = async function() {
+      const btn = document.getElementById('runTestBtn');
+      btn.disabled = true;
+      
+      const output = document.getElementById('output');
+      output.innerHTML = '';
+      
+      const coverPreview = document.getElementById('coverPreview');
+      coverPreview.innerHTML = '';
+      
+      try {
+        log('=== INICIANDO TESTE DE EXTRAÇÃO DE CAPA ===', 'info');
+        log('');
+        
+        log('1. Criando EPUB de teste...', 'info');
+        const epubFile = await createTestEpub();
+        log(`   ✓ EPUB criado: ${epubFile.size} bytes`, 'success');
+        log('');
+        
+        log('2. Processando EPUB com parseEpub()...', 'info');
+        const result = await parseEpub(epubFile);
+        log('   ✓ EPUB processado com sucesso', 'success');
+        log('');
+        
+        log('3. Verificando metadados:', 'info');
+        log(`   Título: ${result.book.title}`, 'info');
+        log(`   Autor: ${result.book.author}`, 'info');
+        log(`   Total de capítulos: ${result.book.totalChapters}`, 'info');
+        log('');
+        
+        log('4. Verificando capa:', 'info');
+        if (result.book.coverDataUrl) {
+          log('   ✓ CAPA ENCONTRADA!', 'success');
+          log(`   Tipo: ${result.book.coverDataUrl.substring(0, 50)}...`, 'info');
+          log(`   Tamanho do data URL: ${result.book.coverDataUrl.length} caracteres`, 'info');
+          
+          if (result.book.coverDataUrl.startsWith('data:image/')) {
+            log('   ✓ Data URL tem formato válido', 'success');
+          } else {
+            log('   ✗ Data URL tem formato inválido', 'error');
+          }
+          
+          // Mostrar preview da capa
+          coverPreview.innerHTML = `
+            <h3>🖼️ Preview da Capa Extraída:</h3>
+            <img src="${result.book.coverDataUrl}" alt="Capa extraída" />
+          `;
+          
+          log('');
+          log('=== TESTE APROVADO ✓ ===', 'success');
+          setStatus('✓ TESTE APROVADO: A capa foi extraída corretamente!', 'success');
+          
+        } else {
+          log('   ✗ CAPA NÃO ENCONTRADA (coverDataUrl é null)', 'error');
+          log('');
+          log('=== TESTE FALHOU ✗ ===', 'error');
+          setStatus('✗ TESTE FALHOU: A capa não foi extraída. Verifique os logs acima.', 'error');
+        }
+        
+      } catch (error) {
+        log(`✗ Erro durante o teste: ${error.message}`, 'error');
+        log(error.stack, 'error');
+        log('');
+        log('=== TESTE FALHOU ✗ ===', 'error');
+        setStatus('✗ TESTE FALHOU: Ocorreu um erro. Verifique os logs acima.', 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    };
+
+    window.clearOutput = function() {
+      document.getElementById('output').innerHTML = '';
+      document.getElementById('status').innerHTML = '';
+      document.getElementById('coverPreview').innerHTML = '';
+    };
+
+    log('Sistema pronto. Clique em "Executar Teste" para iniciar.', 'info');
+  </script>
+</body>
+</html>
